@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  sftp:
+    image: atmoz/sftp
+    ports:
+      - "2222:22"
+    volumes:
+      - ./upload:/home/testuser/upload
+    command: testuser:testpass:::upload
+    healthcheck:
+      test: ["CMD-SHELL", "sshpass -p testpass ssh -o StrictHostKeyChecking=no testuser@localhost -p 22 ls /upload"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    depends_on:
+      sftp:
+        condition: service_healthy
+    environment:
+      - SFTP_HOST=sftp
+      - SFTP_PORT=22
+      - SFTP_USER=testuser
+      - SFTP_PASSWORD=testpass
+      - NEXT_PUBLIC_API_BASE_URL=http://localhost:3000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
